@@ -18,7 +18,24 @@ const lineItemSchema = new mongoose.Schema(
     nos: { type: Number, default: 1 },
     /** User-entered quantity (Amount = quantity × formula × rate) */
     quantity: { type: Number, default: 1 },
-    /** Billed qty = quantity × formula area (or quantity if no formula) */
+    /** Gross before deductions = quantity × formula area */
+    grossQty: { type: Number, default: 0 },
+    /**
+     * Size deductions (door / window openings).
+     * Excel style: nos is usually negative (e.g. -1), qty = nos × W × H/D.
+     * Net billed qty = grossQty + Σ(deduction.qty), then × rate.
+     */
+    deductions: [
+      {
+        label: { type: String, default: 'Deduction' },
+        nos: { type: Number, default: -1 },
+        width: { type: Number, default: 0 },
+        height: { type: Number, default: 0 },
+        depth: { type: Number, default: 0 },
+        qty: { type: Number, default: 0 },
+      },
+    ],
+    /** Billed net qty after deductions */
     qty: { type: Number, default: 1 },
     rate: { type: Number, required: true },
     amount: { type: Number, required: true },
@@ -75,11 +92,25 @@ const boqSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+async function nextBillNo(Model, year = new Date().getFullYear()) {
+  const prefix = `OI-${year}-`;
+  const latest = await Model.findOne({ billNo: new RegExp(`^${prefix}`) })
+    .sort({ billNo: -1 })
+    .select('billNo')
+    .lean();
+
+  let seq = 1;
+  if (latest?.billNo) {
+    const n = Number(String(latest.billNo).split('-').pop());
+    if (Number.isFinite(n) && n >= 0) seq = n + 1;
+  }
+  return `${prefix}${String(seq).padStart(4, '0')}`;
+}
+
 boqSchema.pre('save', async function assignBillNo() {
   if (this.billNo) return;
-  const count = await mongoose.model('BOQ').countDocuments();
-  const year = new Date().getFullYear();
-  this.billNo = `OI-${year}-${String(count + 1).padStart(4, '0')}`;
+  this.billNo = await nextBillNo(this.constructor);
 });
 
+export { nextBillNo };
 export default mongoose.model('BOQ', boqSchema);

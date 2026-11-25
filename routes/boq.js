@@ -1,5 +1,5 @@
 import express from 'express';
-import BOQ from '../models/BOQ.js';
+import BOQ, { nextBillNo } from '../models/BOQ.js';
 import { protect, authorize } from '../middleware/auth.js';
 import { buildBoqPdf } from '../utils/boqPdf.js';
 import { buildBoqExcel } from '../utils/boqExcel.js';
@@ -69,6 +69,8 @@ const normalizeItems = (items = []) =>
       depth: calc.depth,
       nos: 1,
       quantity: calc.quantity,
+      grossQty: calc.grossQty,
+      deductions: calc.deductions || [],
       qty: calc.qty,
       rate: calc.rate,
       amount: calc.amount,
@@ -154,7 +156,7 @@ router.post('/', authorize('superadmin', 'staff'), async (req, res) => {
     const shouldApplyGst = applyGst === true || applyGst === 'true' || gstExtra === true || gstExtra === 'true';
     const totals = calcTotals(normalized, discount, shouldApplyGst, gstPercent ?? 18);
 
-    const boq = await BOQ.create({
+    const payload = {
       title: title || 'FESTON INTERIOR WORKS COSTING',
       clientName,
       location: location || '',
@@ -166,10 +168,31 @@ router.post('/', authorize('superadmin', 'staff'), async (req, res) => {
       paymentTerms,
       status: status || 'final',
       createdBy: req.user._id,
-    });
+    };
+
+    // Retry if another create raced on the same billNo
+    let boq;
+    let lastErr;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try {
+        boq = await BOQ.create({
+          ...payload,
+          billNo: await nextBillNo(BOQ),
+        });
+        lastErr = null;
+        break;
+      } catch (err) {
+        lastErr = err;
+        if (err?.code !== 11000) throw err;
+      }
+    }
+    if (!boq) throw lastErr || new Error('Could not assign bill number');
 
     res.status(201).json(boq);
   } catch (err) {
+    if (err?.code === 11000) {
+      return res.status(409).json({ message: 'Bill number conflict — please try again' });
+    }
     res.status(500).json({ message: err.message });
   }
 });

@@ -1,7 +1,7 @@
 import ExcelJS from 'exceljs';
 import fs from 'fs';
 import { resolveUploadPath } from './imagePath.js';
-import { withCategorySections } from './boqSections.js';
+import { specWithDeductions, withCategorySections } from './boqSections.js';
 
 const formatNum = (n) => Number(n || 0);
 
@@ -67,9 +67,10 @@ export async function buildBoqExcel(boq, res) {
     }
 
     sectionSl += 1;
+    const hasDeduct = (item.deductions || []).length > 0;
     const row = ws.addRow([
       sectionSl,
-      item.specification || '',
+      specWithDeductions(item),
       item.brand || '',
       item.unit || '',
       item.nos ?? 1,
@@ -78,7 +79,7 @@ export async function buildBoqExcel(boq, res) {
       formatNum(item.amount),
       item.remarks || '',
     ]);
-    row.height = item.image ? 48 : 22;
+    row.height = item.image ? 48 : hasDeduct ? 56 : 22;
     row.eachCell((cell, col) => {
       cell.border = {
         top: { style: 'thin' },

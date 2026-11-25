@@ -24,3 +24,23 @@ export function withCategorySections(items = []) {
   });
   return out;
 }
+
+/** Append deduction breakdown under the main specification for exports. */
+export function specWithDeductions(item = {}) {
+  const base = item.specification || '';
+  const deductions = item.deductions || [];
+  if (!deductions.length) return base;
+  const lines = deductions.map((d) => {
+    const dims = [
+      d.width ? `W ${d.width}` : '',
+      d.height ? `H ${d.height}` : '',
+      d.depth ? `D ${d.depth}` : '',
+    ].filter(Boolean).join(' x ');
+    return `Less: ${d.label || 'Deduction'} — nos ${d.nos}${dims ? ` × ${dims}` : ''} = ${d.qty}`;
+  });
+  const net =
+    item.grossQty != null
+      ? `Gross ${item.grossQty} → Net ${item.qty}`
+      : `Net ${item.qty}`;
+  return `${base}\n${lines.join('\n')}\n${net}`;
+}

@@ -1,6 +1,6 @@
 import PDFDocument from 'pdfkit';
 import { resolveUploadPath } from './imagePath.js';
-import { withCategorySections } from './boqSections.js';
+import { specWithDeductions, withCategorySections } from './boqSections.js';
 
 const formatINR = (n) =>
   Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -93,7 +93,7 @@ export function buildBoqPdf(boq, res) {
 
     sectionSl += 1;
     const imgPath = resolveUploadPath(item.image);
-    const spec = item.specification || '';
+    const spec = specWithDeductions(item);
     doc.font('Helvetica').fontSize(7);
     const specH = doc.heightOfString(spec, { width: cols[1].w - (imgPath ? 34 : 6) });
     const rowH = Math.max(imgPath ? 36 : 16, specH + 8);
