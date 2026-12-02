@@ -41,6 +41,17 @@ const lineItemSchema = new mongoose.Schema(
     amount: { type: Number, required: true },
     remarks: { type: String, default: '' },
     sortOrder: { type: Number, default: 0 },
+    /**
+     * item = product/spec row
+     * heading = main section banner (e.g. A. MD Cabin)
+     * subheading = nested banner under a heading
+     */
+    rowType: {
+      type: String,
+      enum: ['item', 'heading', 'subheading'],
+      default: 'item',
+    },
+    /** true for heading / subheading — kept for older BOQs */
     isSectionHeader: { type: Boolean, default: false },
   },
   { _id: true }

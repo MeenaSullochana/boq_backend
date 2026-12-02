@@ -1,6 +1,6 @@
 import PDFDocument from 'pdfkit';
 import { resolveUploadPath } from './imagePath.js';
-import { specWithDeductions, withCategorySections } from './boqSections.js';
+import { isHeadingRow, isSubheadingRow, withCategorySections } from './boqSections.js';
 
 const formatINR = (n) =>
   Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -81,10 +81,11 @@ export function buildBoqPdf(boq, res) {
   };
 
   items.forEach((item) => {
-    if (item.isSectionHeader) {
+    if (isHeadingRow(item) || isSubheadingRow(item) || item.isSectionHeader) {
       ensureSpace(18);
-      sectionSl = 0;
-      doc.rect(left, y, pageWidth, 16).fillAndStroke('#9DC3E6', '#666');
+      if (isHeadingRow(item) || (item.isSectionHeader && !isSubheadingRow(item))) sectionSl = 0;
+      const fill = isSubheadingRow(item) ? '#C5DDF0' : '#9DC3E6';
+      doc.rect(left, y, pageWidth, 16).fillAndStroke(fill, '#666');
       doc.fillColor('#111').font('Helvetica-Bold').fontSize(8)
         .text(item.specification || item.categoryLabel || '', left + 4, y + 4, { width: pageWidth - 8 });
       y += 16;
@@ -93,7 +94,7 @@ export function buildBoqPdf(boq, res) {
 
     sectionSl += 1;
     const imgPath = resolveUploadPath(item.image);
-    const spec = specWithDeductions(item);
+    const spec = item.specification || '';
     doc.font('Helvetica').fontSize(7);
     const specH = doc.heightOfString(spec, { width: cols[1].w - (imgPath ? 34 : 6) });
     const rowH = Math.max(imgPath ? 36 : 16, specH + 8);

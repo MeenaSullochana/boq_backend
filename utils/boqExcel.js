@@ -1,7 +1,7 @@
 import ExcelJS from 'exceljs';
 import fs from 'fs';
 import { resolveUploadPath } from './imagePath.js';
-import { specWithDeductions, withCategorySections } from './boqSections.js';
+import { isHeadingRow, isSubheadingRow, withCategorySections } from './boqSections.js';
 
 const formatNum = (n) => Number(n || 0);
 
@@ -49,11 +49,15 @@ export async function buildBoqExcel(boq, res) {
 
   let sectionSl = 0;
   for (const item of withCategorySections(boq.items || [])) {
-    if (item.isSectionHeader) {
-      sectionSl = 0;
+    if (isHeadingRow(item) || isSubheadingRow(item) || item.isSectionHeader) {
+      if (isHeadingRow(item) || (item.isSectionHeader && !isSubheadingRow(item))) sectionSl = 0;
       const row = ws.addRow([item.specification || item.categoryLabel || '', '', '', '', '', '', '', '', '']);
       ws.mergeCells(`A${row.number}:I${row.number}`);
-      row.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF9DC3E6' } };
+      row.getCell(1).fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: isSubheadingRow(item) ? 'FFC5DDF0' : 'FF9DC3E6' },
+      };
       row.getCell(1).font = { bold: true };
       row.eachCell((cell) => {
         cell.border = {
@@ -67,10 +71,9 @@ export async function buildBoqExcel(boq, res) {
     }
 
     sectionSl += 1;
-    const hasDeduct = (item.deductions || []).length > 0;
     const row = ws.addRow([
       sectionSl,
-      specWithDeductions(item),
+      item.specification || '',
       item.brand || '',
       item.unit || '',
       item.nos ?? 1,
@@ -79,7 +82,7 @@ export async function buildBoqExcel(boq, res) {
       formatNum(item.amount),
       item.remarks || '',
     ]);
-    row.height = item.image ? 48 : hasDeduct ? 56 : 22;
+    row.height = item.image ? 48 : 22;
     row.eachCell((cell, col) => {
       cell.border = {
         top: { style: 'thin' },

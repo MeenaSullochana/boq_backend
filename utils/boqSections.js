@@ -14,6 +14,7 @@ export function withCategorySections(items = []) {
     if (key !== lastKey) {
       out.push({
         isSectionHeader: true,
+        rowType: 'heading',
         specification: label,
         categoryLabel: label,
         categoryId: item.categoryId || '',
@@ -25,22 +26,15 @@ export function withCategorySections(items = []) {
   return out;
 }
 
-/** Append deduction breakdown under the main specification for exports. */
+/** Bill exports keep specification clean — no deduction math on the printed sheet. */
 export function specWithDeductions(item = {}) {
-  const base = item.specification || '';
-  const deductions = item.deductions || [];
-  if (!deductions.length) return base;
-  const lines = deductions.map((d) => {
-    const dims = [
-      d.width ? `W ${d.width}` : '',
-      d.height ? `H ${d.height}` : '',
-      d.depth ? `D ${d.depth}` : '',
-    ].filter(Boolean).join(' x ');
-    return `Less: ${d.label || 'Deduction'} — nos ${d.nos}${dims ? ` × ${dims}` : ''} = ${d.qty}`;
-  });
-  const net =
-    item.grossQty != null
-      ? `Gross ${item.grossQty} → Net ${item.qty}`
-      : `Net ${item.qty}`;
-  return `${base}\n${lines.join('\n')}\n${net}`;
+  return item.specification || '';
+}
+
+export function isHeadingRow(item = {}) {
+  return item.rowType === 'heading' || (item.isSectionHeader && item.rowType !== 'subheading' && item.rowType !== 'item');
+}
+
+export function isSubheadingRow(item = {}) {
+  return item.rowType === 'subheading';
 }

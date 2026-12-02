@@ -9,9 +9,14 @@ const router = express.Router();
 
 router.use(protect);
 
+const isHeaderRow = (item = {}) =>
+  item.isSectionHeader === true ||
+  item.rowType === 'heading' ||
+  item.rowType === 'subheading';
+
 const calcTotals = (items = [], discount = 0, applyGst = false, gstPercent = 18) => {
   const subtotal = items
-    .filter((i) => !i.isSectionHeader)
+    .filter((i) => !isHeaderRow(i))
     .reduce((sum, i) => sum + Number(i.amount || 0), 0);
   const disc = Number(discount) || 0;
   const totalWithoutGst = Math.max(0, subtotal - disc);
@@ -37,12 +42,21 @@ const toObjectIdOrNull = (value) => {
 
 const normalizeItems = (items = []) =>
   items.map((item, idx) => {
-    if (item.isSectionHeader) {
+    const rowType =
+      item.rowType === 'heading' || item.rowType === 'subheading' || item.rowType === 'item'
+        ? item.rowType
+        : item.isSectionHeader
+          ? 'heading'
+          : 'item';
+
+    if (isHeaderRow({ ...item, rowType })) {
       return {
         ...item,
+        rowType,
+        isSectionHeader: true,
         product: undefined,
         categoryId: toObjectIdOrNull(item.categoryId),
-        specification: item.specification || item.categoryLabel || 'Section',
+        specification: item.specification || item.categoryLabel || (rowType === 'subheading' ? 'Sub heading' : 'Heading'),
         image: '',
         rate: 0,
         amount: 0,
@@ -53,6 +67,8 @@ const normalizeItems = (items = []) =>
         nos: 1,
         quantity: 1,
         qty: 0,
+        deductions: [],
+        remarks: item.remarks || '',
         sortOrder: idx,
       };
     }
@@ -60,6 +76,8 @@ const normalizeItems = (items = []) =>
     const calc = calcLineItem({ ...item, formulaType });
     return {
       ...item,
+      rowType: 'item',
+      isSectionHeader: false,
       product: toObjectIdOrNull(item.product),
       categoryId: toObjectIdOrNull(item.categoryId),
       image: item.image || '',
@@ -74,6 +92,7 @@ const normalizeItems = (items = []) =>
       qty: calc.qty,
       rate: calc.rate,
       amount: calc.amount,
+      remarks: item.remarks || '',
       sortOrder: idx,
     };
   });
