@@ -87,7 +87,10 @@ export function buildBoqPdf(boq, res) {
       const fill = isSubheadingRow(item) ? '#C5DDF0' : '#9DC3E6';
       doc.rect(left, y, pageWidth, 16).fillAndStroke(fill, '#666');
       doc.fillColor('#111').font('Helvetica-Bold').fontSize(8)
-        .text(item.specification || item.categoryLabel || '', left + 4, y + 4, { width: pageWidth - 8 });
+        .text(item.specification || item.categoryLabel || '', left + 4, y + 4, {
+          width: pageWidth - 8,
+          align: 'center',
+        });
       y += 16;
       return;
     }
